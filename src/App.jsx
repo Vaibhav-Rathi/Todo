@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const STORAGE_KEY = 'todos'
 const FILTERS = {
@@ -61,6 +61,12 @@ export default function App() {
   const [todos, setTodos] = useState(loadTodos)
   const [text, setText] = useState('')
   const [filter, setFilter] = useState('all')
+  const [editingId, setEditingId] = useState(null)
+  const [draft, setDraft] = useState('')
+
+  /* Set when an edit is abandoned (Escape), so the input's blur handler
+     doesn't save the value it was told to throw away. */
+  const discarded = useRef(false)
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(todos))
@@ -76,8 +82,52 @@ export default function App() {
 
   const toggle = (id) =>
     setTodos(todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
-  const remove = (id) => setTodos(todos.filter((t) => t.id !== id))
-  const clearCompleted = () => setTodos(todos.filter((t) => !t.done))
+  const remove = (id) => {
+    if (editingId === id) closeEditor()
+    setTodos(todos.filter((t) => t.id !== id))
+  }
+  const clearCompleted = () => {
+    if (todos.some((t) => t.id === editingId)) closeEditor()
+    setTodos(todos.filter((t) => !t.done))
+  }
+
+  /* ---------- Inline editing ---------- */
+
+  function startEdit(todo) {
+    discarded.current = false
+    setEditingId(todo.id)
+    setDraft(todo.title)
+  }
+
+  function closeEditor() {
+    setEditingId(null)
+    setDraft('')
+  }
+
+  function cancelEdit() {
+    discarded.current = true
+    closeEditor()
+  }
+
+  function saveEdit(id) {
+    if (discarded.current) return
+    const title = draft.trim()
+    // Empty titles are not allowed — keep the previous one instead.
+    if (title) {
+      setTodos((prev) => prev.map((t) => (t.id === id ? { ...t, title } : t)))
+    }
+    closeEditor()
+  }
+
+  function handleEditKeyDown(e, id) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      saveEdit(id)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      cancelEdit()
+    }
+  }
 
   const visible = todos.filter(FILTERS[filter])
   const remaining = todos.filter((t) => !t.done).length
@@ -145,6 +195,7 @@ export default function App() {
             <ul className="divide-y divide-violet-100/80">
               {visible.map((t) => {
                 const accent = accentFor(t.id)
+                const editing = editingId === t.id
                 return (
                   <li
                     key={t.id}
@@ -163,13 +214,38 @@ export default function App() {
                       aria-label={`Mark "${t.title}" as ${t.done ? 'not done' : 'done'}`}
                       className={`h-5 w-5 shrink-0 cursor-pointer rounded transition ${accent.check}`}
                     />
-                    <span
-                      className={`flex-1 break-words transition ${
-                        t.done ? 'text-slate-400 line-through' : 'text-slate-700'
-                      }`}
-                    >
-                      {t.title}
-                    </span>
+                    {editing ? (
+                      <input
+                        autoFocus
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onFocus={(e) => e.target.select()}
+                        onBlur={() => saveEdit(t.id)}
+                        onKeyDown={(e) => handleEditKeyDown(e, t.id)}
+                        aria-label={`Edit "${t.title}"`}
+                        placeholder="Task name"
+                        className="min-w-0 flex-1 rounded-xl border border-violet-300 bg-white px-2.5 py-1.5 text-slate-700 shadow-sm shadow-violet-500/10 outline-none ring-4 ring-violet-300/40 transition"
+                      />
+                    ) : (
+                      <span
+                        onDoubleClick={() => startEdit(t)}
+                        title="Double-click to edit"
+                        className={`flex-1 break-words transition ${
+                          t.done ? 'text-slate-400 line-through' : 'text-slate-700'
+                        }`}
+                      >
+                        {t.title}
+                      </span>
+                    )}
+                    {!editing && (
+                      <button
+                        onClick={() => startEdit(t)}
+                        aria-label={`Edit "${t.title}"`}
+                        className="rounded-full px-1.5 text-slate-300 opacity-0 transition hover:bg-violet-50 hover:text-violet-500 group-hover:opacity-100 focus:opacity-100"
+                      >
+                        ✎
+                      </button>
+                    )}
                     <button
                       onClick={() => remove(t.id)}
                       aria-label={`Delete "${t.title}"`}
