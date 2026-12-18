@@ -1,1 +1,58 @@
 @import "tailwindcss";
+
+/* ---------- Colorful motion ---------- */
+
+@keyframes gradient-pan {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes blob-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(24px, -32px, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-20px, 20px, 0) scale(0.94);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-gradient-pan {
+  background-size: 220% 220%;
+  animation: gradient-pan 14s ease infinite;
+}
+
+.animate-blob-float {
+  animation: blob-float 18s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: pop-in 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gradient-pan,
+  .animate-blob-float,
+  .animate-pop-in {
+    animation: none;
+  }
+}
